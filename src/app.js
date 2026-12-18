@@ -1,6 +1,8 @@
 import express from "express";
 import requestId from "./middleware/requestId.js";
 import logger from "./middleware/logger.js";
+import AppError from "./errors.js";
+import errorHandler from "./middleware/errorHandler.js";
 const app = express();
 app.use(requestId);
 app.use(logger);
@@ -13,6 +15,9 @@ app.get("/health", (req, res) => {
     uptime: Math.round(process.uptime()),
   });
 });
-
+app.get("/test-error", (req, res, next) => {
+  next(new AppError("This is a test error", 404));
+});
+app.use(errorHandler);
 
 export default app;
