@@ -51,6 +51,22 @@ router.patch("/:projectId", (req, res, next) => {
 });
 
 
+router.delete("/:projectId", (req, res, next) => {
+  const { projectId } = req.params;
+
+  const projectIndex = projects.findIndex(
+    (project) => project.id === projectId
+  );
+
+  if (projectIndex === -1) {
+    return next(new AppError("Project not found", 404));
+  }
+
+  projects.splice(projectIndex, 1);
+
+  res.status(204).send();
+});
+
 router.post("/", (req, res) => {
   const { name, description } = req.body;
 
