@@ -2,7 +2,11 @@
 import { Router } from "express";
 import crypto from "node:crypto";
 import AppError from "../errors.js";
-const projects = [];
+import validate from "../middleware/validate.js";
+import checkProject from "../validators/project.js";
+import { projects, tasks } from "../db.js";
+
+
 
 const router = Router();
 router.get("/", (req, res) => {
@@ -24,7 +28,10 @@ router.get("/:projectId", (req, res, next) => {
 });
 
 
-router.patch("/:projectId", (req, res, next) => {
+router.patch(
+  "/:projectId",
+  validate((body) => checkProject(body, { partial: true })),
+  (req, res, next) => {
   const { projectId } = req.params;
 
   const project = projects.find(
@@ -36,11 +43,29 @@ router.patch("/:projectId", (req, res, next) => {
   }
 
   const { name, description } = req.body;
+  if (name === undefined && description === undefined) {
+  return next(
+    new AppError("Send at least one field to change", 400)
+  );
+}
 
-  if (name !== undefined) {
-    project.name = name;
+ if (name !== undefined) {
+  const normalizedName = name.trim();
+
+  const existingProject = projects.find(
+    (item) =>
+      item.id !== projectId &&
+      item.name.toLowerCase() === normalizedName.toLowerCase()
+  );
+
+  if (existingProject) {
+    return next(
+      new AppError("A project with this name already exists", 409)
+    );
   }
 
+  project.name = normalizedName;
+}
   if (description !== undefined) {
     project.description = description;
   }
@@ -62,17 +87,37 @@ router.delete("/:projectId", (req, res, next) => {
     return next(new AppError("Project not found", 404));
   }
 
+  
+  for (let i = tasks.length - 1; i >= 0; i--) {
+    if (tasks[i].projectId === projectId) {
+      tasks.splice(i, 1);
+    }
+  }
+
+  // Delete the project
   projects.splice(projectIndex, 1);
 
   res.status(204).send();
 });
 
-router.post("/", (req, res) => {
+router.post("/", validate(checkProject), (req, res, next) => {
   const { name, description } = req.body;
+  const normalizedName = name.trim();
+
+const existingProject = projects.find(
+  (project) =>
+    project.name.toLowerCase() === normalizedName.toLowerCase()
+);
+
+if (existingProject) {
+  return next(
+    new AppError("A project with this name already exists", 409)
+  );
+}
 
   const newProject = {
     id: crypto.randomUUID(),
-    name,
+    name: normalizedName,
     description,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -80,7 +125,8 @@ router.post("/", (req, res) => {
 
   projects.push(newProject);
 
-  res.status(201).json(newProject);
+  res.location(`/projects/${newProject.id}`);
+res.status(201).json(newProject);
 });
 
 

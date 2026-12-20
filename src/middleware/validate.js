@@ -2,7 +2,9 @@ import AppError from "../errors.js";
 
 function validate(check) {
   return (req, res, next) => {
-    const errors = check(req.body ?? {});
+    req.body = req.body ?? {};
+
+const errors = check(req.body);
 
     if (errors.length > 0) {
       const error = new AppError("Validation failed", 400);
