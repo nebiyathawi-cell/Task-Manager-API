@@ -1,7 +1,6 @@
 import express from "express";
 import requestId from "./middleware/requestId.js";
 import logger from "./middleware/logger.js";
-import AppError from "./errors.js";
 import errorHandler from "./middleware/errorHandler.js";
 import projectsRouter from "./routes/projects.js";
 import projectTasksRouter from "./routes/projectTasks.js";

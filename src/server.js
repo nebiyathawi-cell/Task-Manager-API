@@ -1,7 +1,14 @@
 import app from "./app.js";
+import { load } from "./db.js";
 
-const PORT = process.env.PORT || 3000;
+async function startServer() {
+  await load();
 
-app.listen(PORT, () => {
-  console.log(`Server is running on http://localhost:${PORT}`);
-});
+  const PORT = process.env.PORT || 3000;
+
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+startServer();

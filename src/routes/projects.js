@@ -4,14 +4,36 @@ import crypto from "node:crypto";
 import AppError from "../errors.js";
 import validate from "../middleware/validate.js";
 import checkProject from "../validators/project.js";
-import { projects, tasks } from "../db.js";
+import { projects, tasks, save } from "../db.js";
 import requireKey from "../middleware/requireKey.js";
 
 
 
 const router = Router();
 router.get("/", (req, res) => {
-  res.json(projects);
+  const projectsWithCounts = projects.map((project) => {
+    const projectTasks = tasks.filter(
+      (task) => task.projectId === project.id
+    );
+
+    return {
+      ...project,
+      taskCounts: {
+        total: projectTasks.length,
+        open: projectTasks.filter(
+          (task) => task.status === "open"
+        ).length,
+        in_progress: projectTasks.filter(
+          (task) => task.status === "in_progress"
+        ).length,
+        done: projectTasks.filter(
+          (task) => task.status === "done"
+        ).length,
+      },
+    };
+  });
+
+  res.json(projectsWithCounts);
 });
 
 router.get("/:projectId", (req, res, next) => {
@@ -25,14 +47,26 @@ router.get("/:projectId", (req, res, next) => {
     return next(new AppError("Project not found", 404));
   }
 
-  res.json(project);
+ const projectTasks = tasks.filter(
+  (task) => task.projectId === projectId
+);
+
+res.json({
+  ...project,
+  taskCounts: {
+    total: projectTasks.length,
+    open: projectTasks.filter((task) => task.status === "open").length,
+    in_progress: projectTasks.filter(
+      (task) => task.status === "in_progress"
+    ).length,
+    done: projectTasks.filter((task) => task.status === "done").length,
+  },
+});
 });
 
 
-router.patch(
-  "/:projectId",
-  validate((body) => checkProject(body, { partial: true })),
-  (req, res, next) => {
+router.patch("/:projectId", validate((body) => checkProject(body, { partial: true })), 
+async (req, res, next) => {
   const { projectId } = req.params;
 
   const project = projects.find(
@@ -72,12 +106,13 @@ router.patch(
   }
 
   project.updatedAt = new Date().toISOString();
-
+await save();
   res.json(project);
+  
 });
 
 
-router.delete("/:projectId", requireKey, (req, res, next) => {
+router.delete("/:projectId", requireKey, async (req, res, next) => {
   const { projectId } = req.params;
 
   const projectIndex = projects.findIndex(
@@ -110,11 +145,12 @@ router.delete("/:projectId", requireKey, (req, res, next) => {
 
   // Delete the project
   projects.splice(projectIndex, 1);
-
+await save();
   res.status(204).send();
+ 
 });
 
-router.post("/", validate(checkProject), (req, res, next) => {
+router.post("/", validate(checkProject), async (req, res, next) => {
   const { name, description } = req.body;
   const normalizedName = name.trim();
 
@@ -138,6 +174,7 @@ if (existingProject) {
   };
 
   projects.push(newProject);
+  await save();
 
   res.location(`/projects/${newProject.id}`);
 res.status(201).json(newProject);

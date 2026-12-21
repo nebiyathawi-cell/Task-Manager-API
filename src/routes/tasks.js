@@ -3,74 +3,13 @@ import crypto from "node:crypto";
 import AppError from "../errors.js";
 import validate from "../middleware/validate.js";
 import checkTask from "../validators/task.js";
-import { addOverdue } from "../lib/tasks.js";
-import { tasks, projects } from "../db.js";
+import { addOverdue, listTasks } from "../lib/tasks.js";
+import { tasks, projects, save } from "../db.js";
 import requireKey from "../middleware/requireKey.js";
 const router = Router();
 
-
 router.get("/", (req, res) => {
-  const { status, priority, tag, overdue, q } = req.query;
-
-  let result = [...tasks];
-
-  if (status) {
-    result = result.filter((task) => task.status === status);
-  }
-
-  if (priority) {
-    result = result.filter((task) => task.priority === priority);
-  }
-
-  if (tag) {
-    result = result.filter((task) => task.tags.includes(tag));
-  }
-
-  if (overdue === "true") {
-    result = result.filter((task) => addOverdue(task).overdue);
-  }
-
-  if (q) {
-    result = result.filter((task) =>
-      task.title.toLowerCase().includes(q.toLowerCase())
-    );
-  }
-  const { sort } = req.query;
-
-if (sort === "newest") {
-  result.sort(
-    (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
-  );
-}
-
-if (sort === "oldest") {
-  result.sort(
-    (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
-  );
-}
-const page = Math.max(1, Number(req.query.page) || 1);
-const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
-
-const totalTasks = result.length;
-const totalPages = Math.ceil(totalTasks / limit);
-
-const startIndex = (page - 1) * limit;
-
-result = result.slice(startIndex, startIndex + limit);
-
-result = result.slice(startIndex, startIndex + limit);
-
-  
-
-res.json({
-  data: result.map(addOverdue),
-  pagination: {
-    totalTasks,
-    totalPages,
-    currentPage: page,
-    limit,
-  },
-});
+  res.json(listTasks(tasks, req.query));
 });
 router.get("/:taskId", (req, res, next) => {
   const { taskId } = req.params;
@@ -86,7 +25,7 @@ router.get("/:taskId", (req, res, next) => {
 router.patch(
   "/:taskId",
   validate((body) => checkTask(body, { partial: true })),
-  (req, res, next) => {
+  async (req, res, next) => {
     const { taskId } = req.params;
 
     const task = tasks.find((task) => task.id === taskId);
@@ -104,45 +43,53 @@ router.patch(
       task.tags = tags.map((tag) => tag.trim());
     }
 
-  if (status !== undefined) {
-  if (status !== task.status) {
-    task.completedAt =
-      status === "done" ? new Date().toISOString() : null;
+    if (status !== undefined && status !== task.status) {
+  const allowedTransitions = {
+    open: ["in_progress"],
+    in_progress: ["done", "open"],
+    done: ["open"],
+  };
+
+  if (!allowedTransitions[task.status].includes(status)) {
+    return next(
+      new AppError(
+        `Cannot move task from ${task.status} to ${status}`,
+        409
+      )
+    );
   }
+
+  task.completedAt =
+    status === "done" ? new Date().toISOString() : null;
 
   task.status = status;
 }
     task.updatedAt = new Date().toISOString();
-
+    await save();
     res.json(addOverdue(task));
-  }
+  },
 );
-router.delete("/:taskId", requireKey, (req, res, next) => {
+router.delete("/:taskId", requireKey, async (req, res, next) => {
   const { taskId } = req.params;
 
-  const taskIndex = tasks.findIndex(
-    (task) => task.id === taskId
-  );
+  const taskIndex = tasks.findIndex((task) => task.id === taskId);
 
   if (taskIndex === -1) {
     return next(new AppError("Task not found", 404));
   }
 
   tasks.splice(taskIndex, 1);
-  
 
-
+  await save();
   res.status(204).send();
 });
-router.post("/", validate(checkTask), (req, res, next) => {
+router.post("/", validate(checkTask), async (req, res, next) => {
   const { projectId, title, priority, dueDate, tags } = req.body;
-const project = projects.find(
-  (project) => project.id === projectId
-);
+  const project = projects.find((project) => project.id === projectId);
 
-if (!project) {
-  return next(new AppError("Project not found", 404));
-}
+  if (!project) {
+    return next(new AppError("Project not found", 404));
+  }
   const now = new Date().toISOString();
 
   const newTask = {
@@ -159,8 +106,9 @@ if (!project) {
   };
 
   tasks.push(newTask);
-
-  res.status(201).json(addOverdue(newTask));
+  await save();
+res.location(`/tasks/${newTask.id}`);
+res.status(201).json(addOverdue(newTask));
 });
 
 export default router;
