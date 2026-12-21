@@ -5,6 +5,7 @@ import AppError from "../errors.js";
 import validate from "../middleware/validate.js";
 import checkProject from "../validators/project.js";
 import { projects, tasks } from "../db.js";
+import requireKey from "../middleware/requireKey.js";
 
 
 
@@ -76,7 +77,7 @@ router.patch(
 });
 
 
-router.delete("/:projectId", (req, res, next) => {
+router.delete("/:projectId", requireKey, (req, res, next) => {
   const { projectId } = req.params;
 
   const projectIndex = projects.findIndex(
@@ -87,7 +88,20 @@ router.delete("/:projectId", (req, res, next) => {
     return next(new AppError("Project not found", 404));
   }
 
-  
+  const projectTasks = tasks.filter(
+    (task) => task.projectId === projectId
+  );
+
+  if (projectTasks.length > 0 && req.query.force !== "true") {
+    return next(
+      new AppError(
+        `Project still has ${projectTasks.length} tasks. Add ?force=true to delete them too`,
+        409
+      )
+    );
+  }
+
+  // Delete tasks belonging to this project
   for (let i = tasks.length - 1; i >= 0; i--) {
     if (tasks[i].projectId === projectId) {
       tasks.splice(i, 1);

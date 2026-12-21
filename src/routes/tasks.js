@@ -5,6 +5,7 @@ import validate from "../middleware/validate.js";
 import checkTask from "../validators/task.js";
 import { addOverdue } from "../lib/tasks.js";
 import { tasks, projects } from "../db.js";
+import requireKey from "../middleware/requireKey.js";
 const router = Router();
 
 
@@ -116,7 +117,7 @@ router.patch(
     res.json(addOverdue(task));
   }
 );
-router.delete("/:taskId", (req, res, next) => {
+router.delete("/:taskId", requireKey, (req, res, next) => {
   const { taskId } = req.params;
 
   const taskIndex = tasks.findIndex(
