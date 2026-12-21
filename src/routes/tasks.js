@@ -9,9 +9,67 @@ const router = Router();
 
 
 router.get("/", (req, res) => {
-  const result = tasks.map(addOverdue);
+  const { status, priority, tag, overdue, q } = req.query;
 
-  res.json(result);
+  let result = [...tasks];
+
+  if (status) {
+    result = result.filter((task) => task.status === status);
+  }
+
+  if (priority) {
+    result = result.filter((task) => task.priority === priority);
+  }
+
+  if (tag) {
+    result = result.filter((task) => task.tags.includes(tag));
+  }
+
+  if (overdue === "true") {
+    result = result.filter((task) => addOverdue(task).overdue);
+  }
+
+  if (q) {
+    result = result.filter((task) =>
+      task.title.toLowerCase().includes(q.toLowerCase())
+    );
+  }
+  const { sort } = req.query;
+
+if (sort === "newest") {
+  result.sort(
+    (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+  );
+}
+
+if (sort === "oldest") {
+  result.sort(
+    (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+  );
+}
+const page = Math.max(1, Number(req.query.page) || 1);
+const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+
+const totalTasks = result.length;
+const totalPages = Math.ceil(totalTasks / limit);
+
+const startIndex = (page - 1) * limit;
+
+result = result.slice(startIndex, startIndex + limit);
+
+result = result.slice(startIndex, startIndex + limit);
+
+  
+
+res.json({
+  data: result.map(addOverdue),
+  pagination: {
+    totalTasks,
+    totalPages,
+    currentPage: page,
+    limit,
+  },
+});
 });
 router.get("/:taskId", (req, res, next) => {
   const { taskId } = req.params;
