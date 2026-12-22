@@ -106,7 +106,7 @@ router.post("/", validate(checkTask), async (req, res, next) => {
     status: "open",
     priority: priority ?? "medium",
     dueDate: dueDate ?? null,
-    tags: (tags ?? []).map((tag) => tag.trim()),
+    tags: [...new Set((tags ?? []).map((tag) => tag.trim().toLowerCase()))],
     createdAt: now,
     updatedAt: now,
     completedAt: null,
