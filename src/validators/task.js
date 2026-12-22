@@ -1,25 +1,21 @@
-
-function checkTask(
-  body,
-  { partial = false, requireProjectId = true } = {}
-) {
+function checkTask(body, { partial = false, requireProjectId = true } = {}) {
   const errors = [];
- if (!partial && requireProjectId && body.projectId === undefined) {
-  errors.push({
-    field: "projectId",
-    message: "projectId is required",
-  });
-}
+  if (!partial && requireProjectId && body.projectId === undefined) {
+    errors.push({
+      field: "projectId",
+      message: "projectId is required",
+    });
+  }
 
-if (
-  body.projectId !== undefined &&
-  (typeof body.projectId !== "string" || body.projectId.trim() === "")
-) {
-  errors.push({
-    field: "projectId",
-    message: "projectId must be a non-empty string",
-  });
-}
+  if (
+    body.projectId !== undefined &&
+    (typeof body.projectId !== "string" || body.projectId.trim() === "")
+  ) {
+    errors.push({
+      field: "projectId",
+      message: "projectId must be a non-empty string",
+    });
+  }
 
   // 1. Title
   if (!partial && body.title === undefined) {
@@ -79,22 +75,20 @@ if (
         (tag) =>
           typeof tag !== "string" ||
           tag.trim().length < 1 ||
-          tag.trim().length > 20
+          tag.trim().length > 20,
       )
     ) {
       errors.push({
         field: "tags",
-        message: "tags must be an array of up to 5 strings, each 1 to 20 characters",
+        message:
+          "tags must be an array of up to 5 strings, each 1 to 20 characters",
       });
     }
   }
 
   // 5. Status (PATCH only)
   if (body.status !== undefined) {
-    if (
-      !partial ||
-      !["open", "in_progress", "done"].includes(body.status)
-    ) {
+    if (!partial || !["open", "in_progress", "done"].includes(body.status)) {
       errors.push({
         field: "status",
         message: "status must be open, in_progress, or done",

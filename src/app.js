@@ -10,7 +10,7 @@ const app = express();
 app.use(requestId);
 app.use(logger);
 app.use(express.json());
-app.use("/projects", projectsRouter)
+app.use("/projects", projectsRouter);
 app.use("/projects/:projectId/tasks", projectTasksRouter);
 app.use("/tasks", tasksRouter);
 app.use("/stats", statsRouter);

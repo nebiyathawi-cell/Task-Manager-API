@@ -20,9 +20,7 @@ router.get("/", (req, res) => {
   const overdue = tasks.filter(isOverdue).length;
 
   const completionRate =
-    tasks.length === 0
-      ? 0
-      : Number((byStatus.done / tasks.length).toFixed(2));
+    tasks.length === 0 ? 0 : Number((byStatus.done / tasks.length).toFixed(2));
 
   res.json({
     projects: projects.length,

@@ -1,4 +1,3 @@
-
 function checkProject(body, { partial = false } = {}) {
   const errors = [];
 

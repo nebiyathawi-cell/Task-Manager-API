@@ -44,26 +44,25 @@ router.patch(
     }
 
     if (status !== undefined && status !== task.status) {
-  const allowedTransitions = {
-    open: ["in_progress"],
-    in_progress: ["done", "open"],
-    done: ["open"],
-  };
+      const allowedTransitions = {
+        open: ["in_progress"],
+        in_progress: ["done", "open"],
+        done: ["open"],
+      };
 
-  if (!allowedTransitions[task.status].includes(status)) {
-    return next(
-      new AppError(
-        `Cannot move task from ${task.status} to ${status}`,
-        409
-      )
-    );
-  }
+      if (!allowedTransitions[task.status].includes(status)) {
+        return next(
+          new AppError(
+            `Cannot move task from ${task.status} to ${status}`,
+            409,
+          ),
+        );
+      }
 
-  task.completedAt =
-    status === "done" ? new Date().toISOString() : null;
+      task.completedAt = status === "done" ? new Date().toISOString() : null;
 
-  task.status = status;
-}
+      task.status = status;
+    }
     task.updatedAt = new Date().toISOString();
     await save();
     res.json(addOverdue(task));
@@ -107,8 +106,8 @@ router.post("/", validate(checkTask), async (req, res, next) => {
 
   tasks.push(newTask);
   await save();
-res.location(`/tasks/${newTask.id}`);
-res.status(201).json(addOverdue(newTask));
+  res.location(`/tasks/${newTask.id}`);
+  res.status(201).json(addOverdue(newTask));
 });
 
 export default router;
